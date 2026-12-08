@@ -142,16 +142,12 @@ function FNt(element,option = {}){ //td/h1をinline-flexにされると表が崩
     element.replaceChildren(span);
     return new NumericText(span,{...NtOpt,...option});
 }
-const NtGap = 200; //放置で増え続ける数字は0.2秒に1回だけ書き換える(10msごとに書き換えると下の桁が動きっぱなしで読めない)
-function FNtSet(nt,num,fd,suf = '',wait = false){ //数字を表示に反映。表示が変わった時だけ.setを呼ぶ。waitなら前に書き換えてからNtGap経つまで待つ
+function FNtSet(nt,num,fd,suf = ''){ //数字を表示に反映。表示が変わった時だけ.setを呼ぶ
     let text = `${FtoSI(num,fd)}${suf}`;
     if(text == nt.value) return;
-    let now = performance.now();
-    if(wait && now - (nt.time ?? -Infinity) < NtGap) return;
     //stringだと文字ごとの大小で回る向きが決まり、9→10の一の位(9→0)が逆向きに回ってしまうので、数の増減で向きをそろえる
     nt.set(text,{direction: num < (nt.num ?? num) ? 'down' : 'up'});
     nt.num = num;
-    nt.time = now;
 }
 let InfNtArr = []; //説明欄の各行(名前と1〜8行目)の数字アニメーション
 let InfNow = null; //いま説明欄に出しているもの
@@ -448,11 +444,11 @@ function FapsEps(){ //ApSとEpSを持ってる装置から数え直す
     aps = aps.map((value) => Number(value.toFixed(1)));
     eps = Number(AutEneQtyArr.reduce((a,qty,index) => a + qty * epsQtyAutEne[index],0).toFixed(1));
 }
-function FSync(wait = false){ //実際の数字とhtml表示を同期。放置で増える分(wait)は書き換えを間引く
-    FNtSet(AtoQtyNt,Math.floor(FsumArr(AtoQtyArr)),0,'',wait);
-    AtoQtyNtArr.forEach((value,index) => FNtSet(value,Math.floor(AtoQtyArr[index]),0,'',wait));
-    PneQtyNtArr.forEach((value,index) => FNtSet(value,Math.floor(PneQtyArr[index]),0,'',wait));
-    FNtSet(EneNt,Math.floor(Ene),0,'E',wait); //Eも文字列に入れる(sufにすると小さい添え字になってしまう)
+function FSync(){ //実際の数字とhtml表示を同期
+    FNtSet(AtoQtyNt,Math.floor(FsumArr(AtoQtyArr)),0);
+    AtoQtyNtArr.forEach((value,index) => FNtSet(value,Math.floor(AtoQtyArr[index]),0));
+    PneQtyNtArr.forEach((value,index) => FNtSet(value,Math.floor(PneQtyArr[index]),0));
+    FNtSet(EneNt,Math.floor(Ene),0,'E'); //Eも文字列に入れる(sufにすると小さい添え字になってしまう)
 }
 function FSyncAll(){ //ロードした後などに表示を全部作り直す
     FSync();
@@ -1086,7 +1082,7 @@ setInterval(() => {
         AtoQtyArr[index] += value * sec;
     });
     Ene += eps * sec;
-    FSync(true);
+    FSync();
 }, 10);
 
 function keydownEvent(event){
