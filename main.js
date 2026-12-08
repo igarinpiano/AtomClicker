@@ -67,14 +67,7 @@ let disSelectHtm = document.querySelector('#disSelect');
 let hoverInfHtm = document.querySelector('#hoverInfo'); //カーソルを合わせて出てくる説明
 let InfNamHtm = document.querySelector('#Name'); //説明の名前
 
-let Inf1 = document.querySelector('#info1'); //説明の名前
-let Inf2 = document.querySelector('#info2');
-let Inf3 = document.querySelector('#info3');
-let Inf4 = document.querySelector('#info4');
-let Inf5 = document.querySelector('#info5');
-let Inf6 = document.querySelector('#info6');
-let Inf7 = document.querySelector('#info7');
-let Inf8 = document.querySelector('#info8');
+let InfHtmArr = [1,2,3,4,5,6,7,8].map((value) => document.querySelector(`#info${value}`)); //説明の1〜8行目
 
 let AutAtoQtyArrHtm=[
 document.querySelector('#addHQty'),
@@ -155,6 +148,34 @@ function FNtSet(nt,num,fd,suf = ''){ //数字を表示に反映。表示が変�
     //stringだと文字ごとの大小で回る向きが決まり、9→10の一の位(9→0)が逆向きに回ってしまうので、数の増減で向きをそろえる
     nt.set(text,{direction: num < (nt.num ?? num) ? 'down' : 'up'});
     nt.num = num;
+}
+let InfNtArr = []; //説明欄の各行(名前と1〜8行目)の数字アニメーション
+let InfNow = null; //いま説明欄に出しているもの
+function FtextNum(text){ //文字列の中の数を全部足す(「H 1.234k, He 50」なら1284)。説明欄の数字が増えたか減ったかを見る用
+    let si = {k:1e3,M:1e6,G:1e9,T:1e12,P:1e15,Z:1e21,Y:1e24}; //Eはエネルギーの単位と見分けがつかないので入れない
+    return [...text.matchAll(/(\d+(?:\.\d+)?)([kMGTPZY]?)/g)].reduce((a,m) => a + Number(m[1]) * (si[m[2]] || 1),0);
+}
+function FInfShow(subject,name,lines = []){ //説明欄を出す。同じものの説明のまま中身が変わった時だけアニメーションする
+    hoverInfHtm.style.display = 'block';
+    [InfNamHtm,...InfHtmArr].forEach((element,index) => {
+        let text = (index == 0 ? name : lines[index - 1]) ?? '';
+        let nt = InfNtArr[index];
+        if(subject != InfNow || nt == undefined){ //別のものの説明に変わったら作り直して、アニメーションなしでパッと出す
+            InfNtArr[index] = FNt(element);
+            InfNtArr[index].set(text);
+        }else if(text != nt.value){
+            let diff = FtextNum(text) - FtextNum(nt.value);
+            nt.set(text,diff == 0 ? {} : {direction: diff > 0 ? 'up' : 'down'});
+        }
+    });
+    InfNow = subject;
+}
+function FInfHide(){ //説明欄をしまう
+    hoverInfHtm.style.display = 'none';
+    InfNow = null;
+}
+function FtoridasiInf(){ //取り出しの説明
+    FInfShow('toridasi','取り出し',['オンにしている状態で開発装置をクリックすると','開発装置の中身を取り出します',`現在:${toridasi}`]);
 }
 
 let AtoQtyNt = FNt(AtoQtyHtm);         //合計元素数(数字アニメーション)
@@ -402,12 +423,7 @@ function FSel(element){ //選択
         SelAtoHtm.innerHTML = `選択中:${SelAtoNow}`;
     if(toridasi=='ON'){ //何か選んだら投入モードに戻す(選択はそのまま残す)
         Ftoridasi('OFF');
-        hoverInfHtm.style.display = 'block';
-        FInfClear();
-        InfNamHtm.innerHTML = '取り出し';
-        Inf1.innerHTML = 'オンにしている状態で開発装置をクリックすると';
-        Inf2.innerHTML = '開発装置の中身を取り出します';
-        Inf3.innerHTML = `現在:${toridasi}`;
+        FtoridasiInf();
     }
 }
 function Ffound(index){ //新しい元素を見つけた時
@@ -508,16 +524,6 @@ function FAutEneclick(element){
     }
     FshowHoverInf(element);
 }
-function FInfClear(){ //説明欄を一旦空にする
-    Inf1.innerHTML = '';
-    Inf2.innerHTML = '';
-    Inf3.innerHTML = '';
-    Inf4.innerHTML = '';
-    Inf5.innerHTML = '';
-    Inf6.innerHTML = '';
-    Inf7.innerHTML = '';
-    Inf8.innerHTML = '';
-}
 function FneeList(atoArr,qtyArr){ //「 H 60, He 50」みたいな文字列を作る
     return atoArr.map((value,index) => `${value} ${FtoSI(qtyArr[index],0)}`).join(', ');
 }
@@ -533,59 +539,49 @@ function FshowHoverInf(element){
         case 'N':
         case 'O':
         case 'F':
-        case 'Ne': //元素説明
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            if(foundAto.includes(id)){
-                InfNamHtm.innerHTML  = AtoNamArr[AtoArr.indexOf(id)];
-                Inf1.innerHTML = `元素記号:${id}`;
-                Inf2.innerHTML = `陽子数:&nbsp;&nbsp;&nbsp;${PneAtoArr[0][AtoArr.indexOf(id)]}`;
-                Inf3.innerHTML = `電子数:&nbsp;&nbsp;&nbsp;${PneAtoArr[2][AtoArr.indexOf(id)]}`;
-                Inf4.innerHTML = `中性子数:${PneAtoArr[1][AtoArr.indexOf(id)]}`;
-            }else{
-                InfNamHtm.innerHTML  = '未発見元素';
-                Inf1.innerHTML = `元素記号:?`;
-                Inf2.innerHTML = `陽子数:&nbsp;&nbsp;&nbsp;${PneAtoArr[0][AtoArr.indexOf(id)]}`;
-                Inf3.innerHTML = `電子数:&nbsp;&nbsp;&nbsp;${PneAtoArr[2][AtoArr.indexOf(id)]}`;
-                Inf4.innerHTML = `中性子数:?`;
-            }
+        case 'Ne':{ //元素説明
+            let index = AtoArr.indexOf(id);
+            let found = foundAto.includes(id);
+            FInfShow(id,found ? AtoNamArr[index] : '未発見元素',[
+                `元素記号:${found ? id : '?'}`,
+                `陽子数:\u00a0\u00a0\u00a0${PneAtoArr[0][index]}`,
+                `電子数:\u00a0\u00a0\u00a0${PneAtoArr[2][index]}`,
+                `中性子数:${found ? PneAtoArr[1][index] : '?'}`]);
             break;
+        }
         case 'addNum'://追加数説明
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML = '一度に投入する数';
-            Inf1.innerHTML = '1以上の数を指定';
+            FInfShow(id,'一度に投入する数',['1以上の数を指定']);
             break;
         case 'toEnergy':
         case 'toPNE':
         case 'toAtom':
-        case 'atomKsk'://開発説明
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
+        case 'atomKsk':{ //開発説明
             let dev = DevArr.indexOf(id);
             let lev = DevLevArr[dev];
-            InfNamHtm.innerHTML  = DevNamArr[dev];
-            Inf5.innerHTML = `説明:${DevInfArr[dev]}`;
-            Inf1.innerHTML = lev == 0 ? '未作成' : `Lv.${lev}`;
+            let lines = [];
+            lines[0] = lev == 0 ? '未作成' : `Lv.${lev}`;
+            lines[4] = `説明:${DevInfArr[dev]}`;
             if(lev != maxDevLevArr[dev]){ //レベルが最大でない
-                Inf2.innerHTML = lev == 0 ? '作成必要元素:' : '強化必要元素:';
-                Inf3.innerHTML = FneeList(DevLevNeeAtoArr[lev][dev],DevLevNeeQtyArr[lev][dev]);
-                Inf4.innerHTML = lev == 0 ? '左クリックで作成' : '左クリックで強化';
+                lines[1] = lev == 0 ? '作成必要元素:' : '強化必要元素:';
+                lines[2] = FneeList(DevLevNeeAtoArr[lev][dev],DevLevNeeQtyArr[lev][dev]);
+                lines[3] = lev == 0 ? '左クリックで作成' : '左クリックで強化';
             }
             if(lev != 0){
                 if(DevInnAtoArr[dev].length == 0){ //中身がない
-                    Inf6.innerHTML = '元素を選択して左クリックで投入';
+                    lines[5] = '元素を選択して左クリックで投入';
                 }else{ //中身あり
-                    Inf4.innerHTML = `中身:${FneeList(DevInnAtoArr[dev],DevInnQtyArr[dev])}`;
-                    Inf6.innerHTML = '右クリックで処理';
+                    lines[3] = `中身:${FneeList(DevInnAtoArr[dev],DevInnQtyArr[dev])}`;
+                    lines[5] = '右クリックで処理';
                     if(id == 'toEnergy'){
-                        Inf7.innerHTML = `${FtoSI(FEneCre(),0)}E 生産`;
+                        lines[6] = `${FtoSI(FEneCre(),0)}E 生産`;
                     }else{
-                        Inf7.innerHTML = `${FtoSI(FEneUse(dev),0)}E 消費`;
+                        lines[6] = `${FtoSI(FEneUse(dev),0)}E 消費`;
                     }
                 }
             }
+            FInfShow(id,DevNamArr[dev],lines);
             break;
+        }
         case 'addH':
         case 'addH2':
         case 'adda':
@@ -593,60 +589,44 @@ function FshowHoverInf(element){
         case 'addLi':
         case 'addBe':
         case 'addBe2':
-        case 'addC': //自動生産説明
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML=AutAtoNamArr[AutAtoArr.indexOf(id)];
-            Inf1.innerHTML=`作成必要元素:`;
-            Inf2.innerHTML=FneeList(AutAtoUseNeeAto[AutAtoArr.indexOf(id)],AutAtoUseNeeQtyNow[AutAtoArr.indexOf(id)]);
-            Inf3.innerHTML=`毎秒生産:`;
-            Inf4.innerHTML=`${apsAutAto[AutAtoArr.indexOf(id)]} ${apsQtyAutAto[AutAtoArr.indexOf(id)]}`;
+        case 'addC':{ //自動生産説明
+            let index = AutAtoArr.indexOf(id);
+            FInfShow(id,AutAtoNamArr[index],[
+                '作成必要元素:',
+                FneeList(AutAtoUseNeeAto[index],AutAtoUseNeeQtyNow[index]),
+                '毎秒生産:',
+                `${apsAutAto[index]} ${apsQtyAutAto[index]}`]);
             break;
+        }
         case 'addE1':
         case 'addE2':
         case 'addE3':
-        case 'addE4': //自動発電説明
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML=AutEneNamArr[AutEneArr.indexOf(id)];
-            Inf1.innerHTML=`作成必要元素:`;
-            Inf2.innerHTML=FneeList(AutEneUseNeeAto[AutEneArr.indexOf(id)],AutEneUseNeeQtyNow[AutEneArr.indexOf(id)]);
-            Inf3.innerHTML=`毎秒生産:`;
-            Inf4.innerHTML=`${epsAutEne[AutEneArr.indexOf(id)]} ${epsQtyAutEne[AutEneArr.indexOf(id)]}`;
+        case 'addE4':{ //自動発電説明
+            let index = AutEneArr.indexOf(id);
+            FInfShow(id,AutEneNamArr[index],[
+                '作成必要元素:',
+                FneeList(AutEneUseNeeAto[index],AutEneUseNeeQtyNow[index]),
+                '毎秒生産:',
+                `${epsAutEne[index]} ${epsQtyAutEne[index]}`]);
             break;
+        }
         case 'infomation'://このサイトについて
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML = 'このサイトについて';
-            Inf1.innerHTML = 'クリックで展開';
+            FInfShow(id,'このサイトについて',['クリックで展開']);
             break;
         case 'closeInfomation':
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML = 'このサイトについて';
-            Inf1.innerHTML = 'クリックで閉じる';
+            FInfShow(id,'このサイトについて',['クリックで閉じる']);
             break;
         case 'atomQty':
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML = '合計元素数';
+            FInfShow(id,'合計元素数');
             break;
         case 'toridasi':
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML = '取り出し';
-            Inf1.innerHTML = 'オンにしている状態で開発装置をクリックすると';
-            Inf2.innerHTML = '開発装置の中身を取り出します';
-            Inf3.innerHTML = `現在:${toridasi}`;
+            FtoridasiInf();
             break;
         case 'disSelect':
-            hoverInfHtm.style.display = 'block';
-            FInfClear();
-            InfNamHtm.innerHTML = '選択解除';
-            Inf1.innerHTML = '元素,粒子の選択を解除します';
+            FInfShow(id,'選択解除',['元素,粒子の選択を解除します']);
             break;
         default:
-            hoverInfHtm.style.display = 'none';
+            FInfHide();
     }
 }
 function FhoverInfBack(element){ //2秒経ったらいつもの説明に戻す
@@ -736,10 +716,7 @@ function FprocesDev(element){
     if(dev == -1) return;
     if(DevLevArr[dev] == 0 || DevInnAtoArr[dev].length == 0) return; //作成済み&&中身あり
     if(dev != 0 && Ene < FEneUse(dev)){ //質量エネルギー化装置はエネルギーを使わないので素通り
-        hoverInfHtm.style.display = 'block';
-        FInfClear();
-        InfNamHtm.innerHTML = DevNamArr[dev];
-        Inf1.innerHTML = 'エネルギーが不足しています';
+        FInfShow(`noEne${dev}`,DevNamArr[dev],['エネルギーが不足しています']);
         FhoverInfBack(element);
         return;
     }
@@ -911,25 +888,22 @@ function Fsuper(Num){ //試験用
 }
 function FDevMessage(Num){//Num配列[メッセージ番号,装置番号,OP1,OP2,OP3,OP4]
                           //      [    0        1     2   3   4   5]
-    hoverInfHtm.style.display = 'block';
-    InfNamHtm.innerHTML = DevNamArr[Num[1]];
-    FInfClear();
+    let lines = [];
     switch(Num[0]){
         case 0:  //0
-            Inf1.innerHTML = '加工に失敗しました';
-            Inf2.innerHTML = '粒子は生産されませんでした';
+            lines = ['加工に失敗しました','粒子は生産されませんでした'];
             break;
         case 1:
-            Inf1.innerHTML = '加工に失敗しました';
-            Inf2.innerHTML = '元素は生産されませんでした';
+            lines = ['加工に失敗しました','元素は生産されませんでした'];
             break;
         case 2:
-            Inf1.innerHTML = `${Num[2]} ${Num[3]}生産`;
+            lines[0] = `${Num[2]} ${Num[3]}生産`;
             break;
         case 3:
-            Inf2.innerHTML = `${Num[2]} ${Num[3]}消費`;
+            lines[1] = `${Num[2]} ${Num[3]}消費`;
             break;
     }
+    FInfShow(`message${Num[1]}`,DevNamArr[Num[1]],lines);
 }
 function Fsave(){ //セーブ(cookieに1年)
     let data = {
@@ -1058,12 +1032,7 @@ disSelectHtm.addEventListener('click',()=>{ //選択解除
 });
 toridasiHtm.addEventListener('click',()=>{ //取り出し
     Ftoridasi(toridasi == 'OFF' ? 'ON' : 'OFF');
-    hoverInfHtm.style.display = 'block';
-    FInfClear();
-    InfNamHtm.innerHTML = '取り出し';
-    Inf1.innerHTML = 'オンにしている状態で開発装置をクリックすると';
-    Inf2.innerHTML = '開発装置の中身を取り出します';
-    Inf3.innerHTML = `現在:${toridasi}`;
+    FtoridasiInf();
     disSelectHtm.dispatchEvent(new Event('click'));
 });
 AutAtoInnHtm.addEventListener('click',FAutAtoclick);
