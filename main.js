@@ -141,15 +141,30 @@ if(typeof NumericText != 'function'){ //CDNに繋がらなかった時用。ア�
         }
     };
 }
+const NtOpt = {type:'string'}; //SI接頭辞(k,M...)付きの文字列なのでstring。数字の並びは右の桁からそろえて比べてくれる
+function FNt(element,option = {}){ //td/h1をinline-flexにされると表が崩れるので、中にspanを作ってそこをアニメーションさせる
+    let span = document.createElement('span');
+    span.className = 'nt';
+    span.textContent = element.textContent;
+    element.replaceChildren(span);
+    return new NumericText(span,{...NtOpt,...option});
+}
+function FNtSet(nt,num,fd,suf = ''){ //数字を表示に反映。表示が変わった時だけ.setを呼ぶ
+    let text = `${FtoSI(num,fd)}${suf}`;
+    if(text == nt.value) return;
+    //stringだと文字ごとの大小で回る向きが決まり、9→10の一の位(9→0)が逆向きに回ってしまうので、数の増減で向きをそろえる
+    nt.set(text,{direction: num < (nt.num ?? num) ? 'down' : 'up'});
+    nt.num = num;
+}
 
-let AtoQtyNt = new NumericText(AtoQtyHtm,{type:'string'});         //合計元素数(数字アニメーション)
-let ApSNt = new NumericText(apsHtm,{type:'string'});
-let EpSNt = new NumericText(epsHtm,{type:'string'});
-let EneNt = new NumericText(EneHtm,{type:'string',suf:'E'});
-let PneQtyNtArr = PneQtyArrHtm.map((value) => new NumericText(value,{type:'string'}));
-let AtoQtyNtArr = AtoQtyArrHtm.map((value) => new NumericText(value,{type:'string'}));
-let AutAtoQtyNtArr = AutAtoQtyArrHtm.map((value) => new NumericText(value,{type:'string'}));
-let AutEneQtyNtArr = AutEneQtyArrHtm.map((value) => new NumericText(value,{type:'string'}));
+let AtoQtyNt = FNt(AtoQtyHtm);         //合計元素数(数字アニメーション)
+let ApSNt = FNt(apsHtm);
+let EpSNt = FNt(epsHtm);
+let EneNt = FNt(EneHtm);
+let PneQtyNtArr = PneQtyArrHtm.map((value) => FNt(value));
+let AtoQtyNtArr = AtoQtyArrHtm.map((value) => FNt(value));
+let AutAtoQtyNtArr = AutAtoQtyArrHtm.map((value) => FNt(value));
+let AutEneQtyNtArr = AutEneQtyArrHtm.map((value) => FNt(value));
 
 const AtoArr     =    ['H','He','Li','Be','B','C','N','O','F','Ne']; //元素全部
 const AtoNamArr      =    ['水素','ヘリウム','リチウム','ベリリウム',' ホウ素','炭素','窒素','酸素','フッ素','ネオン'];
@@ -413,26 +428,18 @@ function FapsEps(){ //ApSとEpSを持ってる装置から数え直す
     aps = aps.map((value) => Number(value.toFixed(1)));
     eps = Number(AutEneQtyArr.reduce((a,qty,index) => a + qty * epsQtyAutEne[index],0).toFixed(1));
 }
-function FSync(){ //実際の数字とhtml表示を同期(値が実際に変わった時だけ.setを呼ぶ。無駄なsetがNumericTextのアニメーションを毎回中断してしまうため)
-    let newAtoQty = FtoSI(Math.floor(FsumArr(AtoQtyArr)),0);
-    if(newAtoQty != AtoQtyNt.value) AtoQtyNt.set(newAtoQty);
-    AtoQtyNtArr.forEach((value,index) => {
-        let newValue = FtoSI(Math.floor(AtoQtyArr[index]),0);
-        if(newValue != value.value) value.set(newValue);
-    });
-    PneQtyNtArr.forEach((value,index) => {
-        let newValue = FtoSI(Math.floor(PneQtyArr[index]),0);
-        if(newValue != value.value) value.set(newValue);
-    });
-    let newEne = FtoSI(Math.floor(Ene),0);
-    if(newEne != EneNt.value) EneNt.set(newEne);
+function FSync(){ //実際の数字とhtml表示を同期
+    FNtSet(AtoQtyNt,Math.floor(FsumArr(AtoQtyArr)),0);
+    AtoQtyNtArr.forEach((value,index) => FNtSet(value,Math.floor(AtoQtyArr[index]),0));
+    PneQtyNtArr.forEach((value,index) => FNtSet(value,Math.floor(PneQtyArr[index]),0));
+    FNtSet(EneNt,Math.floor(Ene),0,'E'); //Eも文字列に入れる(sufにすると小さい添え字になってしまう)
 }
 function FSyncAll(){ //ロードした後などに表示を全部作り直す
     FSync();
-    AutAtoQtyNtArr.forEach((value,index) => value.set(FtoSI(AutAtoQtyArr[index],0)));
-    AutEneQtyNtArr.forEach((value,index) => value.set(FtoSI(AutEneQtyArr[index],0)));
-    ApSNt.set(FtoSI(FsumArr(aps),1));
-    EpSNt.set(FtoSI(eps,1));
+    AutAtoQtyNtArr.forEach((value,index) => FNtSet(value,AutAtoQtyArr[index],0));
+    AutEneQtyNtArr.forEach((value,index) => FNtSet(value,AutEneQtyArr[index],0));
+    FNtSet(ApSNt,FsumArr(aps),1);
+    FNtSet(EpSNt,eps,1);
     AtoArr.forEach((value,index) => {
         if(foundAto.includes(value)) AtoArrHtm[index].innerHTML = value;
     });
@@ -478,8 +485,8 @@ function FAutAtoclick(element){
         AutAtoQtyArr[index]++;
         FnowNee();
         FapsEps();
-        AutAtoQtyNtArr[index].set(FtoSI(AutAtoQtyArr[index],0));
-        ApSNt.set(FtoSI(FsumArr(aps),1));
+        FNtSet(AutAtoQtyNtArr[index],AutAtoQtyArr[index],0);
+        FNtSet(ApSNt,FsumArr(aps),1);
         FSync();
     }
     FshowHoverInf(element);
@@ -495,8 +502,8 @@ function FAutEneclick(element){
         AutEneQtyArr[index]++;
         FnowNee();
         FapsEps();
-        AutEneQtyNtArr[index].set(FtoSI(AutEneQtyArr[index],0));
-        EpSNt.set(FtoSI(eps,1));
+        FNtSet(AutEneQtyNtArr[index],AutEneQtyArr[index],0);
+        FNtSet(EpSNt,eps,1);
         FSync();
     }
     FshowHoverInf(element);
