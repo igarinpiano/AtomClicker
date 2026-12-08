@@ -13,9 +13,11 @@
     font-variant-numeric: tabular-nums;
 }
 #hoverInfo .nt{ /* 説明欄は長い文が多いので、1文字ずつ折り返す */
+    display: flex !important; /* ライブラリがinline-flexにするが、それだと行の高さが余分に足されて説明欄が縦に伸びる */
     flex-wrap: wrap;
-    row-gap: 0.45em;
-    padding: 0.15em 0;
+}
+#hoverInfo .nt:empty{ /* 中身のない行は前と同じく高さ0にする(spanがあると空でも1行分の高さになっていた) */
+    display: none !important;
 }
 #button{
     text-align: center;
